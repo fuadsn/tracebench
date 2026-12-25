@@ -30,15 +30,15 @@ def decode_json(text: str) -> Any:
     return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
 
 
-def _check_json(value: Any, path: str) -> None:
+def check_json_value(value: Any, path: str) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
                 raise ValidationError(f"{path}: expected string keys")
-            _check_json(item, f"{path}.{key}")
+            check_json_value(item, f"{path}.{key}")
     elif isinstance(value, list):
         for i, item in enumerate(value):
-            _check_json(item, f"{path}[{i}]")
+            check_json_value(item, f"{path}[{i}]")
     elif isinstance(value, float) and not math.isfinite(value):
         raise ValidationError(f"{path}: expected finite JSON number")
     elif value is not None and not isinstance(value, (bool, str, int, float)):
@@ -143,7 +143,7 @@ def _step(raw: Any, path: str) -> TraceStep:
 
 def validate_trace(raw: Any) -> Trace:
     """Validate a decoded JSON object and return its typed representation."""
-    _check_json(raw, "trace")
+    check_json_value(raw, "trace")
     obj = object_fields(raw, "trace", "trace_id task model steps outcome final_output metadata")
     steps = [
         _step(step, f"steps[{i}]") for i, step in enumerate(_list(obj["steps"], "steps"))
