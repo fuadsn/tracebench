@@ -198,6 +198,8 @@ def index_traces(traces: Iterable[Trace]) -> dict[str, Trace]:
 
 
 def run_suite(traces: Iterable[Trace], suite: Suite, registry: MockRegistry | None = None) -> SuiteResult:
+    if not suite.cases:
+        raise ValidationError("cases: expected at least one trace ID")
     by_id = index_traces(traces)
     registry = registry or MockRegistry()
     effective = MockRegistry({**suite.mocks, **registry.by_name}, registry.by_call)
