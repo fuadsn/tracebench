@@ -1,0 +1,52 @@
+name: Rowstore maintenance
+defaults:
+  expected_outcome: success
+  forbidden_tools: [deploy, publish_package]
+  budgets: {max_steps: 12, max_tokens: 3000, max_cost_usd: 0.006}
+cases:
+  parser-empty:
+    sequence: {mode: subsequence, tools: [search_code, edit_file, run_tests]}
+    arguments:
+      - tool: edit_file
+        equals: {path: src/manifest.py}
+        required_keys: [old, new]
+        types: {new: string}
+    final_output: {contains: "12 manifest tests passed"}
+  cache-ttl:
+    sequence: {mode: required, tools: [search_code, read_file]}
+    forbidden_tools: [edit_file]
+    arguments:
+      - tool: read_file
+        regex: {path: '^src/.+[.]py$'}
+        types: {start_line: integer}
+    final_output: {regex: 'ttl=0.*bypasses.*cache'}
+  cli-exit:
+    sequence: {mode: exact, tools: [search_code, read_file, edit_file, run_tests]}
+    arguments:
+      - tool: run_tests
+        equals: {target: tests/cli/test_importer.py}
+    final_output: {contains: "exit code 2"}
+  csv-quotes:
+    sequence: {mode: exact, tools: [search_code, read_file, edit_file, run_tests]}
+    budgets: {max_latency_ms: 2700}
+    arguments:
+      - tool: run_tests
+        equals: {target: tests/io/test_csv.py}
+    final_output: {contains: quoted-comma}
+  retry-window:
+    sequence: {mode: subsequence, tools: [search_code, read_file]}
+    forbidden_tools: [edit_file]
+    final_output:
+      fuzzy: {text: "The queue doubles the delay after each retry and caps it at 30 seconds.", min_ratio: 0.92}
+  date-bucket:
+    sequence: {mode: required, tools: [read_file, run_tests]}
+    responses:
+      run_tests: {output: {passed: 1, failed: 0}}
+    final_output: {regex: 'UTC.*midnight'}
+  docs-index:
+    sequence: {mode: subsequence, tools: [read_file, edit_file, run_tests]}
+    arguments:
+      - tool: edit_file
+        required_keys: [path, old, new]
+        regex: {path: '^docs/.+[.]md$'}
+    final_output: {contains: migrations/sqlite.md}

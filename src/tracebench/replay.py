@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterable, Iterator
 from copy import deepcopy
@@ -159,7 +160,9 @@ def _checks(rules: Rules, trace: Trace, events: list[ReplayEvent]) -> Iterator[A
         "max_latency_ms": trace.total_latency_ms, "max_cost_usd": trace.total_cost_usd,
     }
     for key, limit in rules.budgets.items():
-        yield AssertionResult(f"budgets.{key}", metrics[key] <= limit, limit, metrics[key])
+        # A sum such as 0.1 + 0.2 can land one float above the decimal limit.
+        bound = math.nextafter(limit, math.inf) if isinstance(limit, float) and limit > 0 else limit
+        yield AssertionResult(f"budgets.{key}", metrics[key] <= bound, limit, metrics[key])
     if rules.expected_outcome is not None:
         yield AssertionResult("expected_outcome", trace.outcome == rules.expected_outcome,
                               rules.expected_outcome, trace.outcome)

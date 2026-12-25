@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Any, Literal, cast
 
 from ._yaml import parse_yaml
-from .io import check_json_value, decode_json, nonnegative_int, nonnegative_number, object_fields
+from .io import (
+    check_json_value,
+    decode_json,
+    nonnegative_int,
+    nonnegative_number,
+    object_fields,
+)
 from .schema import ValidationError
 
 

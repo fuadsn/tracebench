@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from .diff import DiffResult, Thresholds, compare_runs
-from .io import iter_traces, load_traces
+from .io import atomic_text_writer, iter_traces, load_traces
 from .replay import SuiteResult, run_suite
+from .report import generate_report
 from .schema import ValidationError
 from .suite import load_suite
 
@@ -34,6 +35,11 @@ def _parser() -> argparse.ArgumentParser:
     diff.add_argument("--max-pass-drop", type=float, help="maximum pass-rate drop (percentage points)")
     diff.add_argument("--max-new-failures", type=int, default=0, help="permitted new failures (default 0)")
     diff.add_argument("--json", action="store_true")
+    report = commands.add_parser("report", help="write a standalone HTML report")
+    report.add_argument("baseline", type=Path)
+    report.add_argument("candidate", type=Path, nargs="?")
+    report.add_argument("--out", type=Path, required=True)
+    report.add_argument("--suite", type=Path)
     return parser
 
 
@@ -94,6 +100,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 _print_suite(result)
             return int(not result.passed)
+        if args.command == "report":
+            inputs = [p.resolve() for p in (args.baseline, args.candidate, args.suite) if p is not None]
+            if args.out.resolve() in inputs:
+                raise ValidationError("report output must be a different file from its inputs")
+            candidate = load_traces(args.candidate) if args.candidate else None
+            html = generate_report(load_traces(args.baseline), candidate, suite)
+            with atomic_text_writer(args.out) as stream:
+                stream.write(html)
+            print(f"Wrote {args.out}")
+            return 0
         limits = Thresholds(max_latency_pct=args.max_latency_pct, max_cost_pct=args.max_cost_pct,
                             max_pass_drop=args.max_pass_drop, max_new_failures=args.max_new_failures)
         comparison = compare_runs(load_traces(args.baseline), load_traces(args.candidate), suite, limits)

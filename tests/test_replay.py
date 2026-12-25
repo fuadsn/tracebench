@@ -11,7 +11,6 @@ from tracebench import ToolCall, Trace, ValidationError
 from tracebench.replay import MockRegistry, replay_trace, run_suite
 from tracebench.suite import MockReply, load_suite, parse_suite
 
-
 YAML_SUITE = """\
 ---
 name: 'parser: lookup'
@@ -134,6 +133,14 @@ def test_argument_checks_inspect_every_call(sample: Trace) -> None:
         "arguments.search_code[2].equals.limit", "arguments.search_code[2].types.limit",
         "arguments.search_code[2].regex.query",
     ]
+
+
+def test_decimal_budget_boundary(sample: Trace) -> None:
+    sample.steps[0].cost_usd, sample.steps[1].cost_usd, sample.steps[2].cost_usd = 0.1, 0.2, 0.0
+    suite = parse_suite({"cases": {"lookup": {"budgets": {"max_cost_usd": 0.3}}}})
+    assert run_suite([sample], suite).passed
+    sample.steps[2].cost_usd = 0.000001
+    assert not run_suite([sample], suite).passed
 
 
 def test_missing_values_and_json_equality(sample: Trace) -> None:

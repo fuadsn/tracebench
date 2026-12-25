@@ -8,8 +8,14 @@ from typing import Any
 import pytest
 
 from tracebench import (
-    ToolCall, ToolResponse, Trace, ValidationError, dump_traces, iter_traces,
-    load_traces, validate_trace,
+    ToolCall,
+    ToolResponse,
+    Trace,
+    ValidationError,
+    dump_traces,
+    iter_traces,
+    load_traces,
+    validate_trace,
 )
 
 

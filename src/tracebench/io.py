@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any, NoReturn
+from typing import IO, Any, NoReturn
 
 from .schema import ToolCall, ToolResponse, Trace, TraceStep, ValidationError
 
@@ -187,25 +188,33 @@ def load_traces(path: str | Path) -> list[Trace]:
         return list(iter_traces(source))
 
 
-def dump_traces(traces: Iterable[Trace], path: str | Path) -> None:
-    """Atomically replace a JSONL file after validating the entire new run."""
+@contextmanager
+def atomic_text_writer(path: str | Path) -> Generator[IO[str], None, None]:
+    """Publish a UTF-8 file only once all content has been written."""
     destination = Path(path)
-    seen: set[str] = set()
-    temp = NamedTemporaryFile(
-        mode="w", encoding="utf-8", newline="\n", dir=destination.parent, delete=False
-    )
-    temporary = Path(temp.name)
+    temporary: Path | None = None
     try:
-        with temp as stream:
-            for number, trace in enumerate(traces, 1):
-                try:
-                    record = validate_trace(asdict(trace))
-                    if trace.trace_id in seen:
-                        raise ValidationError(f"duplicate trace_id {trace.trace_id!r}")
-                    seen.add(trace.trace_id)
-                    stream.write(json.dumps(asdict(record), sort_keys=True, separators=(",", ":")) + "\n")
-                except (ValueError, TypeError, RecursionError) as exc:
-                    raise ValidationError(f"line {number}: {exc}") from exc
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\n", dir=destination.parent, delete=False
+        ) as stream:
+            temporary = Path(stream.name)
+            yield stream.file
         temporary.replace(destination)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def dump_traces(traces: Iterable[Trace], path: str | Path) -> None:
+    """Atomically replace a JSONL file after validating the entire new run."""
+    seen: set[str] = set()
+    with atomic_text_writer(path) as stream:
+        for number, trace in enumerate(traces, 1):
+            try:
+                record = validate_trace(asdict(trace))
+                if trace.trace_id in seen:
+                    raise ValidationError(f"duplicate trace_id {trace.trace_id!r}")
+                seen.add(trace.trace_id)
+                stream.write(json.dumps(asdict(record), sort_keys=True, separators=(",", ":")) + "\n")
+            except (ValueError, TypeError, RecursionError) as exc:
+                raise ValidationError(f"line {number}: {exc}") from exc

@@ -73,9 +73,8 @@ def _lines(source: str) -> list[_Line]:
 
 def _pair(text: str, *, flow: bool = False) -> tuple[str, str] | None:
     for i, mark, depth in _marks(text):
-        if mark == ":" and depth == 0:
-            if flow or i + 1 == len(text) or text[i + 1].isspace():
-                return text[:i].strip(), text[i + 1:].strip()
+        if mark == ":" and depth == 0 and (flow or i + 1 == len(text) or text[i + 1].isspace()):
+            return text[:i].strip(), text[i + 1:].strip()
     return None
 
 
